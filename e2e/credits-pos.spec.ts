@@ -418,9 +418,9 @@ test.describe("Slice 3 — Credits + POS", () => {
     // Position: credit excluded from assets (pending stays > 0 but writtenOff
     // skips it); cash stays at 200,000 and expense records the 100,000 loss.
     await page.goto("/dashboard");
-    await expectAccountBalance(page, "Efectivo", "200,000");
     await expect(siblingValue(page, "Assets")).toContainText(/COP\s+200,000/);
     await expect(siblingValue(page, "Expenses this month")).toContainText(/COP\s+100,000/);
+    await expectAccountBalance(page, "Efectivo", "200,000");
   });
 
   test("POS: catalog item appears and a paid-in-full sale records income", async ({ page }) => {
