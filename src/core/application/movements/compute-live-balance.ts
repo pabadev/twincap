@@ -5,22 +5,22 @@ import type {
   CreditGrantedRepository,
   SaleRepository,
   PayableRepository,
-} from '../../domain/repositories';
-import type { BalanceMovement } from '../../domain/movement';
-import type { TransactionHandle } from '../../domain/transaction';
-import type { LiveParentIds } from './filter-live-linked-movements';
-import { filterMovementsWithLiveParents } from './filter-live-linked-movements';
-import { sumSafeMinorUnits } from '../../domain/money';
+} from "../../domain/repositories";
+import type { BalanceMovement } from "../../domain/movement";
+import type { TransactionHandle } from "../../domain/transaction";
+import type { LiveParentIds } from "./filter-live-linked-movements";
+import { filterMovementsWithLiveParents } from "./filter-live-linked-movements";
+import { sumSafeMinorUnits } from "../../domain/money";
 
 /** Parent repositories needed to resolve a movement's link.refId to a live
  *  parent. `Pick` keeps the contract minimal — callers pass whatever they have
  *  (real repos, fakes, or the use-case's own references). */
 export interface LiveBalanceDeps {
-  transferRepo: Pick<TransferRepository, 'findById'>;
-  creditReceivedRepo: Pick<CreditReceivedRepository, 'findById'>;
-  creditGrantedRepo: Pick<CreditGrantedRepository, 'findById'>;
-  saleRepo: Pick<SaleRepository, 'findById'>;
-  payableRepo: Pick<PayableRepository, 'findById'>;
+  transferRepo: Pick<TransferRepository, "findById">;
+  creditReceivedRepo: Pick<CreditReceivedRepository, "findById">;
+  creditGrantedRepo: Pick<CreditGrantedRepository, "findById">;
+  saleRepo: Pick<SaleRepository, "findById">;
+  payableRepo: Pick<PayableRepository, "findById">;
 }
 
 /** Resolve every distinctive `link.refId` across a movement batch to its live
@@ -44,24 +44,24 @@ export async function resolveLiveParentsForMovements(
   for (const m of movements) {
     if (!m.link) continue;
     switch (m.link.kind) {
-      case 'transfer':
+      case "transfer":
         refIds.transfers.add(m.link.refId);
         break;
-      case 'creditReceivedPrincipal':
-      case 'creditReceivedAbono':
+      case "creditReceivedPrincipal":
+      case "creditReceivedAbono":
         refIds.creditsReceived.add(m.link.refId);
         break;
-      case 'creditGrantedPrincipal':
-      case 'creditGrantedAbono':
-      case 'creditGrantedAbonoInterest':
-      case 'creditGrantedWriteOff':
+      case "creditGrantedPrincipal":
+      case "creditGrantedAbono":
+      case "creditGrantedAbonoInterest":
+      case "creditGrantedWriteOff":
         refIds.creditsGranted.add(m.link.refId);
         break;
-      case 'salePayment':
+      case "salePayment":
         refIds.sales.add(m.link.refId);
         break;
-      case 'payableInitialPayment':
-      case 'payableAbono':
+      case "payableInitialPayment":
+      case "payableAbono":
         refIds.payables.add(m.link.refId);
         break;
       default:
@@ -172,13 +172,17 @@ export async function computeAccountLiveBalance(
     tx,
   );
   const liveMovements = filterMovementsWithLiveParents(movements, live);
+  // The write-off records a loss of the loan asset; no money leaves the
+  // account when the debt is declared uncollectible.
   // R15.3 §18: the aggregated balance (Σ signedAmount) must stay a safe
   // integer — it feeds transfer fund checks inside transactions and derived
   // queries, so an overflow here would corrupt the financial result. The
   // shared helper fails fast per accumulation step with the same context
   // this site has used since R15.3 (identity semantics for the guard).
   return sumSafeMinorUnits(
-    liveMovements.map((m) => m.signedAmount),
+    liveMovements
+      .filter((m) => m.link?.kind !== "creditGrantedWriteOff")
+      .map((m) => m.signedAmount),
     `Account live balance (${accountId})`,
   );
 }

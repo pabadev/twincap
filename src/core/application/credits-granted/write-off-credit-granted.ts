@@ -1,19 +1,23 @@
-import { CreditGranted } from '../../domain/credit-granted';
-import { Movement } from '../../domain/movement';
-import { Money, assertSafeMinorUnits, sumSafeMinorUnits } from '../../domain/money';
-import { NotFoundError, ConflictError } from '../../domain/errors';
-import { creditGrantedCategory } from '../../domain/synthetic-categories';
-import type { CreditGrantedRepository, MovementRepository, AccountRepository } from '../../domain/repositories';
-import type { IdGenerator, UnitOfWork } from '../ports';
-import { splitAbonoCapitalInterest } from './split-abono';
-import { SALE_BORN_CREDIT_DELETE_MSG } from './delete-credit-granted';
+import { CreditGranted } from "../../domain/credit-granted";
+import { Movement } from "../../domain/movement";
+import { Money, assertSafeMinorUnits, sumSafeMinorUnits } from "../../domain/money";
+import { NotFoundError, ConflictError } from "../../domain/errors";
+import { creditGrantedCategory } from "../../domain/synthetic-categories";
+import type {
+  CreditGrantedRepository,
+  MovementRepository,
+  AccountRepository,
+} from "../../domain/repositories";
+import type { IdGenerator, UnitOfWork } from "../ports";
+import { splitAbonoCapitalInterest } from "./split-abono";
+import { SALE_BORN_CREDIT_DELETE_MSG } from "./delete-credit-granted";
 
 /**
  * Human-readable reasons exported for callers/UI.
  */
-export const WRITE_OFF_ALREADY_MSG = 'Credit already written off';
-export const WRITE_OFF_PAID_MSG = 'Credit already paid';
-export const WRITE_OFF_NO_LOSS_MSG = 'No capital loss to write off';
+export const WRITE_OFF_ALREADY_MSG = "Credit already written off";
+export const WRITE_OFF_PAID_MSG = "Credit already paid";
+export const WRITE_OFF_NO_LOSS_MSG = "No capital loss to write off";
 
 /**
  * Write off a credit granted as uncollectible (R9/D9.4).
@@ -56,8 +60,8 @@ export async function writeOffCreditGranted(
     // same snapshot (and the driver's WriteConflict retry re-executes this
     // callback against fresh state).
     const credits = await creditRepo.findByWorkspaceId(workspaceId, tx);
-    const credit = credits.find(c => c.id === creditId);
-    if (!credit) throw new NotFoundError('Credit not found');
+    const credit = credits.find((c) => c.id === creditId);
+    if (!credit) throw new NotFoundError("Credit not found");
 
     // R15.2: shared-document write — touch the credit's account inside this
     // transaction so a concurrent deleteAccount cannot commit between the
@@ -66,7 +70,7 @@ export async function writeOffCreditGranted(
     // account, so THAT doc is the conflict point.
     const touched = await accountRepo.touch(workspaceId, credit.accountId, tx);
     if (!touched) {
-      throw new NotFoundError('Account not found');
+      throw new NotFoundError("Account not found");
     }
 
     // R5-D0c: sale-born credits are owned by their sale — write-off would orphan
@@ -88,7 +92,7 @@ export async function writeOffCreditGranted(
     // without split markers are still accounted for.
     const splits = splitAbonoCapitalInterest(
       credit.principal.amount,
-      credit.abonos.map(a => ({ amount: a.amount.amount })),
+      credit.abonos.map((a) => ({ amount: a.amount.amount })),
     );
     // R15.3.2 P2-7: aggregate through sumSafeMinorUnits — the running total is
     // guarded after EVERY addition (same bound semantics, one helper).
@@ -106,31 +110,26 @@ export async function writeOffCreditGranted(
     const now = new Date();
     const movementId = ids.generate();
 
-    // Expense movement on the credit's account: the lent money is already out, so
-    // the loss hits the account that funded the credit.
+    // Expense movement linked to the credit's funding account for traceability.
+    // The cash left when the credit was issued; this write-off changes economic
+    // result, but must not change the account balance a second time.
     const movement = new Movement({
       id: movementId,
       workspaceId,
       accountId: credit.accountId,
-      category: creditGrantedCategory('expense'),
-      type: 'expense',
+      category: creditGrantedCategory("expense"),
+      type: "expense",
       amount: new Money(capitalLost, credit.principal.currency),
       date: now,
       // No persisted note: display text derives at render from link.kind.
-      context: 'Personal',
-      link: { kind: 'creditGrantedWriteOff', refId: creditId, opId: ids.generate() },
+      context: "Personal",
+      link: { kind: "creditGrantedWriteOff", refId: creditId, opId: ids.generate() },
       createdAt: now,
     });
     await movementRepo.create(movement, tx);
 
     const writtenOff = { date: now, movementId };
-    await creditRepo.markWrittenOff(
-      workspaceId,
-      creditId,
-      writtenOff,
-      tx,
-      credit.version,
-    );
+    await creditRepo.markWrittenOff(workspaceId, creditId, writtenOff, tx, credit.version);
 
     return new CreditGranted(
       {

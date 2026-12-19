@@ -42,7 +42,7 @@ Fuente maestra: `docs/PROJECT-RULES.md` (§3–§13, §16). Resumen:
 4. **Venta ≠ cobro necesariamente** — venta a crédito genera cuenta por cobrar sin entrada de dinero.
 5. Métricas del dashboard derivan del `kind`/naturaleza de cada movimiento — jamás sumar ciegamente por `type`.
 6. **Fechas financieras = fechas civiles** — instante temporal ≠ fecha de negocio; prohibido compensar con offsets ±1 día sin causa raíz; conversión explícita respecto a timezone.
-7. **Crédito otorgado: el abono amortiza primero el capital, solo el interés es ingreso** — `creditGrantedAbono` (no económico) recupera capital; `creditGrantedAbonoInterest` (ingreso) es el excedente; `creditGrantedWriteOff` registra gasto por el capital no recuperado; el pago inicial de venta POS a crédito reusa `creditGrantedAbono` con context Business y SÍ es ingreso (context-aware).
+7. **Crédito otorgado: el abono amortiza primero el capital, solo el interés es ingreso** — `creditGrantedAbono` (no económico) recupera capital; `creditGrantedAbonoInterest` (ingreso) es el excedente; `creditGrantedWriteOff` registra gasto por el capital no recuperado sin volver a reducir el saldo de la cuenta (el dinero salió al otorgar el crédito); el pago inicial de venta POS a crédito reusa `creditGrantedAbono` con context Business y SÍ es ingreso (context-aware).
 
 ## 5. Operaciones cubiertas
 

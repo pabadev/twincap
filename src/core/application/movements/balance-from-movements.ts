@@ -1,5 +1,5 @@
-import type { Movement } from '../../domain/movement';
-import { sumSafeMinorUnits } from '../../domain/money';
+import type { Movement } from "../../domain/movement";
+import { sumSafeMinorUnits } from "../../domain/money";
 
 /**
  * Balance per account summed from an already live (parent-filtered) movement
@@ -28,6 +28,9 @@ export function accountBalancesFromMovements(
 ): Map<string, number> {
   const balance = new Map<string, number>();
   for (const m of movements) {
+    // A write-off recognizes the loss of an asset that left the account when
+    // the loan was issued. It affects economic result, not current cash.
+    if (m.link?.kind === "creditGrantedWriteOff") continue;
     const sum = sumSafeMinorUnits(
       [balance.get(m.accountId) ?? 0, m.signedAmount],
       `Account balance (${m.accountId})`,

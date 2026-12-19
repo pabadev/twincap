@@ -10,7 +10,9 @@ function makeCategory(type: "income" | "expense"): Category {
   return type === "income" ? saleCategory("income") : transferCategory("expense");
 }
 
-function makeMovement(overrides: Partial<ConstructorParameters<typeof Movement>[0]> = {}): Movement {
+function makeMovement(
+  overrides: Partial<ConstructorParameters<typeof Movement>[0]> = {},
+): Movement {
   const { type = "income", category, ...rest } = overrides;
   return new Movement({
     id: "mov-1",
@@ -51,9 +53,24 @@ describe("accountBalancesFromMovements (R7-A)", () => {
   it("sums signedAmount per account from a live movement list", () => {
     const accounts = [{ id: "acc-1" }, { id: "acc-2" }];
     const movements = [
-      makeMovement({ id: "m1", accountId: "acc-1", type: "income", amount: new Money(50000, "COP") }),
-      makeMovement({ id: "m2", accountId: "acc-1", type: "expense", amount: new Money(10000, "COP") }),
-      makeMovement({ id: "m3", accountId: "acc-2", type: "income", amount: new Money(25000, "COP") }),
+      makeMovement({
+        id: "m1",
+        accountId: "acc-1",
+        type: "income",
+        amount: new Money(50000, "COP"),
+      }),
+      makeMovement({
+        id: "m2",
+        accountId: "acc-1",
+        type: "expense",
+        amount: new Money(10000, "COP"),
+      }),
+      makeMovement({
+        id: "m3",
+        accountId: "acc-2",
+        type: "income",
+        amount: new Money(25000, "COP"),
+      }),
     ];
 
     const balance = accountBalancesFromMovements(accounts, movements);
@@ -71,6 +88,20 @@ describe("accountBalancesFromMovements (R7-A)", () => {
     expect(balance.get("acc-2") ?? 0).toBe(0);
   });
 
+  it("does not subtract a granted-credit write-off from the account balance", () => {
+    const writeOff = makeMovement({
+      id: "write-off",
+      type: "expense",
+      amount: new Money(60000, "COP"),
+      link: { kind: "creditGrantedWriteOff", refId: "credit-1", opId: "op-write-off" },
+    });
+
+    const balance = accountBalancesFromMovements([{ id: "acc-1" }], [writeOff]);
+
+    expect(writeOff.signedAmount).toBe(-60000);
+    expect(balance.get("acc-1")).toBe(0);
+  });
+
   it("honors the parent filter so orphan sale payments are excluded from the balance", () => {
     const live: LiveParentIds = {
       accounts: new Set(["acc-1"]),
@@ -83,7 +114,12 @@ describe("accountBalancesFromMovements (R7-A)", () => {
 
     const all = [
       // manual movements — always live
-      makeMovement({ id: "m1", accountId: "acc-1", type: "income", amount: new Money(20000, "COP") }),
+      makeMovement({
+        id: "m1",
+        accountId: "acc-1",
+        type: "income",
+        amount: new Money(20000, "COP"),
+      }),
       // salePayment for a LIVE sale (matches by id) — kept
       makeSaleLinkMovement("m2", "acc-1", "sale-1", 100000, new Date("2025-01-15")),
       // orphan salePayment (no live parent, no value match) — must be filtered
@@ -128,10 +164,22 @@ describe("accountBalancesFromMovements (R7-A)", () => {
   it("throws MoneyError when an account total overflows — same guard contract as computeAccountLiveBalance (R15.3.1 P1.3)", () => {
     const accounts = [{ id: "acc-1" }];
     const movements = [
-      makeMovement({ id: "m1", accountId: "acc-1", type: "income", amount: new Money(Number.MAX_SAFE_INTEGER, "COP") }),
-      makeMovement({ id: "m2", accountId: "acc-1", type: "income", amount: new Money(Number.MAX_SAFE_INTEGER, "COP") }),
+      makeMovement({
+        id: "m1",
+        accountId: "acc-1",
+        type: "income",
+        amount: new Money(Number.MAX_SAFE_INTEGER, "COP"),
+      }),
+      makeMovement({
+        id: "m2",
+        accountId: "acc-1",
+        type: "income",
+        amount: new Money(Number.MAX_SAFE_INTEGER, "COP"),
+      }),
     ];
     expect(() => accountBalancesFromMovements(accounts, movements)).toThrow(MoneyError);
-    expect(() => accountBalancesFromMovements(accounts, movements)).toThrow(/Account balance \(acc-1\)/);
+    expect(() => accountBalancesFromMovements(accounts, movements)).toThrow(
+      /Account balance \(acc-1\)/,
+    );
   });
 });

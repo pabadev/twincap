@@ -211,6 +211,31 @@ describe("getUserBalances", () => {
     expect(balances.get("acc-1")).toBe(-300);
   });
 
+  it("keeps a granted-credit write-off out of the live account balance", async () => {
+    const writeOff = fakeMovement({
+      id: "write-off",
+      accountId: "acc-1",
+      signedAmount: -60000,
+      link: { kind: "creditGrantedWriteOff", refId: "credit-1", opId: "op-write-off" },
+      createdAt: MODERN,
+    });
+    const repo = fakeMovementRepo({
+      findByAccountIdForBalance: vi.fn().mockResolvedValue([writeOff]),
+    });
+    const deps = fakeDeps({
+      creditGrantedRepo: {
+        findById: vi.fn().mockResolvedValue({
+          id: "credit-1",
+          accountId: "acc-1",
+          date: new Date("2026-09-01"),
+          principal: { amount: 60000 },
+        }),
+      },
+    });
+
+    await expect(computeAccountLiveBalance("user-1", "acc-1", repo, deps)).resolves.toBe(0);
+  });
+
   it("computeAccountLiveBalance rejects when Σ signedAmount overflows the safe-integer range (R15.3 §18 guard)", async () => {
     const nearMax = Number.MAX_SAFE_INTEGER - 5000; // both values individually safe…
     const movements = [
