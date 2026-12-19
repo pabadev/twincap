@@ -401,7 +401,8 @@ test.describe("Slice 3 — Credits + POS", () => {
     await expect(siblingValue(page, "Assets")).toContainText(/COP\s+300,000/);
 
     // Write off → the receivable is excluded from assets and the unrecovered
-    // capital is recorded as an expense: assets 100,000; expenses 100,000.
+    // capital is recorded as an expense. Cash remains 200,000 because the
+    // 100,000 disbursement happened when the credit was granted.
     await page.goto("/credits/granted");
     const card = page.locator("div", { hasText: "Deudor Incobrable" }).first();
     await expandCredit(page, "Deudor Incobrable");
@@ -415,9 +416,10 @@ test.describe("Slice 3 — Credits + POS", () => {
     await expect(page.locator("span", { hasText: /^Written off$/ })).toBeVisible();
 
     // Position: credit excluded from assets (pending stays > 0 but writtenOff
-    // skips it); expense recorded for the unrecovered principal.
+    // skips it); cash stays at 200,000 and expense records the 100,000 loss.
     await page.goto("/dashboard");
-    await expect(siblingValue(page, "Assets")).toContainText(/COP\s+100,000/);
+    await expectAccountBalance(page, "Efectivo", "200,000");
+    await expect(siblingValue(page, "Assets")).toContainText(/COP\s+200,000/);
     await expect(siblingValue(page, "Expenses this month")).toContainText(/COP\s+100,000/);
   });
 
