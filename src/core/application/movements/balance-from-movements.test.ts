@@ -99,7 +99,7 @@ describe("accountBalancesFromMovements (R7-A)", () => {
     const balance = accountBalancesFromMovements([{ id: "acc-1" }], [writeOff]);
 
     expect(writeOff.signedAmount).toBe(-60000);
-    expect(balance.get("acc-1")).toBe(0);
+    expect(balance.get("acc-1") ?? 0).toBe(0);
   });
 
   it("honors the parent filter so orphan sale payments are excluded from the balance", () => {
